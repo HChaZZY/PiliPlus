@@ -162,6 +162,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     introController = _initIntroCtr();
 
     _setPlayCallBack();
+    videoSourceInit();
 
     if (videoDetailController.removeSafeArea) {
       hideSystemBar();
@@ -173,8 +174,6 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         tag: heroTag,
       );
     }
-
-    videoSourceInit();
 
     addObserverMobile(this);
   }
@@ -191,7 +190,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   }
 
   void positionListener(Duration position) {
-    videoDetailController.playedTime = position;
+    videoDetailController.trackPosition(position);
   }
 
   @override
@@ -227,6 +226,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
 
   // 播放器状态监听
   Future<void> playerListener(PlayerStatus status) async {
+    videoDetailController.playbackStatus(status);
     _overlayContext?.refresh();
 
     final state = videoDetailController.scrollKey.currentState;
@@ -315,11 +315,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
     final plPlayerController = this.plPlayerController =
         videoDetailController.plPlayerController;
-    videoDetailController.autoPlay = true;
+    videoDetailController.startManualPlayback();
     plPlayerController
       ..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (plPlayerController.preInitPlayer) {
+    if (plPlayerController.preInitPlayer &&
+        videoDetailController.videoState.value) {
       if (plPlayerController.autoEnterFullScreen) {
         plPlayerController.triggerFullScreen();
       }
@@ -377,6 +378,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
   void didPushNext() {
     super.didPushNext();
     isShowing = false;
+    videoDetailController.coverPlayback();
 
     removeObserverMobile(this);
 
@@ -410,6 +412,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     }
 
     isShowing = true;
+    videoDetailController.revealPlayback();
 
     addObserverMobile(this);
 
@@ -444,7 +447,10 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     plPlayerController
       ?..addStatusLister(playerListener)
       ..addPositionListener(positionListener);
-    if (videoDetailController.autoPlay) {
+    if (videoDetailController.autoPlay &&
+        !videoDetailController.isQuerying &&
+        (videoDetailController.isFileSource ||
+            videoDetailController.videoUrl != null)) {
       videoDetailController.playerInit(
         autoplay: videoDetailController.playerStatus?.isPlaying ?? false,
       );

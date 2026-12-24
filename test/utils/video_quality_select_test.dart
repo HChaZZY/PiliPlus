@@ -28,6 +28,46 @@ PlayUrlModel _playUrl(List<VideoQuality> videoIds) => PlayUrlModel.fromJson({
 });
 
 void main() {
+  test('missing lower tracks do not block a playable preferred quality', () {
+    final data = _playUrl([
+      VideoQuality.high108060,
+      VideoQuality.high1080,
+      VideoQuality.clear480,
+    ]);
+    final missing = VideoQuality.high1080plus.code;
+    data.supportFormats!.add(FormatItem(quality: missing));
+    data.acceptQuality!.add(missing);
+    expect(data.missingVideoQualityBelowHighest, missing);
+    expect(
+      VideoUtils.missingTargetQuality(data, VideoQuality.high1080.code),
+      isNull,
+    );
+    expect(VideoUtils.missingTargetQuality(data, missing), missing);
+  });
+
+  test(
+    'unavailable advertised quality or codec falls back to an actual track',
+    () {
+      final data = _playUrl([
+        VideoQuality.high108060,
+        VideoQuality.high1080,
+      ]);
+      final missing = VideoQuality.high1080plus.code;
+      data.acceptQuality!.add(missing);
+      data.supportFormats!.last.codecs = VideoDecodeFormatType.AVC.codes;
+      final (quality, _, codec, track) = VideoUtils.findTargetVideo(
+        data.dash!.video!,
+        missing,
+        data.acceptQuality,
+        data.supportFormats!,
+        [.AVC, .AV1],
+      );
+      expect(quality, VideoQuality.high1080.code);
+      expect(codec, VideoDecodeFormatType.AV1);
+      expect(track.id, quality);
+    },
+  );
+
   test('find target quality', () {
     final playUrl = _playUrl(VideoQuality.values);
     final dash = playUrl.dash!;

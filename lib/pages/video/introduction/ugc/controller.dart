@@ -672,85 +672,65 @@ class UgcIntroController extends CommonIntroController with ReloadMixin {
     }
   }
 
-  /// 列表循环或者顺序播放时，自动播放下一个
+  BaseEpisodeItem? get nextEpisode => _resolveNext(false).episode;
+
+  ({BaseEpisodeItem? episode, bool loadMore, bool repeat}) _resolveNext(
+    bool skipPart,
+  ) {
+    final detail = videoDetail.value;
+    final part = !skipPart && detail.hasParts;
+    final episodes = <BaseEpisodeItem>[
+      if (part)
+        ...detail.pages!
+      else if (videoDetailCtr.isPlayAll)
+        ...videoDetailCtr.mediaList
+      else if (detail.ugcSeason?.sections case final sections?)
+        for (final section in sections) ...?section.episodes,
+    ];
+    final cycle =
+        videoDetailCtr.plPlayerController.playRepeat == PlayRepeat.listCycle;
+    if (episodes.isEmpty) {
+      return (episode: null, loadMore: false, repeat: cycle);
+    }
+    final target = skipPart ? seasonCid : cid.rawValue;
+    final current = episodes.indexWhere((e) => e.cid == target);
+    final more =
+        !part && videoDetailCtr.isPlayAll && current == episodes.length - 2;
+    var index = current + 1;
+    if (index >= episodes.length) {
+      if (part && (videoDetailCtr.isPlayAll || detail.ugcSeason != null)) {
+        return _resolveNext(true);
+      }
+      if (cycle) index = 0;
+    }
+    while (index < episodes.length && episodes[index].cid == null) {
+      index++;
+    }
+    return (
+      episode: index < episodes.length ? episodes[index] : null,
+      loadMore: more,
+      repeat: false,
+    );
+  }
+
   @override
   bool nextPlay({bool skipPart = false}) {
     try {
-      final List<BaseEpisodeItem> episodes = <BaseEpisodeItem>[];
-      bool isPart = false;
-      final videoDetail = this.videoDetail.value;
-
-      // part -> playall -> season
-      if (!skipPart && videoDetail.hasParts) {
-        isPart = true;
-        final List<Part> pages = videoDetail.pages!;
-        episodes.addAll(pages);
-      } else if (videoDetailCtr.isPlayAll) {
-        episodes.addAll(videoDetailCtr.mediaList);
-      } else if (videoDetail.ugcSeason != null) {
-        for (final section in videoDetail.ugcSeason!.sections!) {
-          episodes.addAll(section.episodes!);
-        }
-      }
-
-      final PlayRepeat playRepeat =
-          videoDetailCtr.plPlayerController.playRepeat;
-
-      if (episodes.isEmpty) {
-        if (playRepeat == PlayRepeat.listCycle) {
-          videoDetailCtr.plPlayerController.play(repeat: true);
-          return true;
-        }
-        if (playRepeat == PlayRepeat.autoPlayRelated &&
-            videoDetailCtr.plPlayerController.showRelatedVideo) {
-          return playRelated();
-        }
-        return false;
-      }
-
-      final targetCid = skipPart ? seasonCid : this.cid.rawValue;
-      final currIndex = episodes.indexWhere((e) => e.cid == targetCid);
-
-      int nextIndex = currIndex + 1;
-
-      if (!isPart &&
-          videoDetailCtr.isPlayAll &&
-          currIndex == episodes.length - 2) {
-        videoDetailCtr.getMediaList();
-      }
-
-      // 列表循环
-      if (nextIndex >= episodes.length) {
-        if (isPart &&
-            (videoDetailCtr.isPlayAll || videoDetail.ugcSeason != null)) {
-          return nextPlay(skipPart: true);
-        }
-
-        if (playRepeat == PlayRepeat.listCycle) {
-          nextIndex = 0;
-        } else if (playRepeat == PlayRepeat.autoPlayRelated &&
-            videoDetailCtr.plPlayerController.showRelatedVideo) {
-          return playRelated();
-        } else {
-          return false;
-        }
-      }
-
-      int? cid = episodes[nextIndex].cid;
-      while (cid == null) {
-        nextIndex++;
-        if (nextIndex >= episodes.length) {
-          return false;
-        }
-        cid = episodes[nextIndex].cid;
-      }
-
-      if (cid != this.cid.value) {
-        onChangeEpisode(episodes[nextIndex]);
+      final step = _resolveNext(skipPart);
+      if (step.loadMore) videoDetailCtr.getMediaList();
+      if (step.episode case final episode?) {
+        if (episode.cid == cid.value) return false;
+        onChangeEpisode(episode);
         return true;
-      } else {
-        return false;
       }
+      final player = videoDetailCtr.plPlayerController;
+      if (step.repeat) {
+        player.play(repeat: true);
+        return true;
+      }
+      return player.playRepeat == PlayRepeat.autoPlayRelated &&
+          player.showRelatedVideo &&
+          playRelated();
     } catch (_) {
       return false;
     }

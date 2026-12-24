@@ -7,6 +7,7 @@ import 'package:PiliPlus/http/loading_state.dart';
 import 'package:PiliPlus/http/search.dart';
 import 'package:PiliPlus/http/video.dart';
 import 'package:PiliPlus/models/common/image_preview_type.dart';
+import 'package:PiliPlus/models/common/video/source_type.dart' as video;
 import 'package:PiliPlus/models/common/video/video_type.dart';
 import 'package:PiliPlus/models/dynamics/result.dart';
 import 'package:PiliPlus/models_new/pgc/pgc_info_model/episode.dart';
@@ -18,6 +19,7 @@ import 'package:PiliPlus/pages/contact/view.dart';
 import 'package:PiliPlus/pages/fav_panel/view.dart';
 import 'package:PiliPlus/pages/share/view.dart';
 import 'package:PiliPlus/pages/video/widgets/video_bottom_sheet_layout.dart';
+import 'package:PiliPlus/services/playback_request.dart';
 import 'package:PiliPlus/utils/android/android_helper.dart';
 import 'package:PiliPlus/utils/app_scheme.dart';
 import 'package:PiliPlus/utils/extension/get_ext.dart';
@@ -543,6 +545,19 @@ abstract final class PageUtils {
       secondRpIdKey: ?secondRpId,
       ...?extraArguments,
     };
+    if (arguments['sourceType'] != video.SourceType.file &&
+        cid > 0 &&
+        Pref.smartCdn) {
+      arguments['playbackRequest'] = PlaybackRequest(
+        playbackTarget(
+          bvid: arguments['bvid'],
+          cid: arguments['cid'],
+          type: arguments['videoType'],
+          epId: arguments['epId'],
+          seasonId: arguments['seasonId'],
+        ),
+      );
+    }
     return PageUtils.toDupNamed('/videoV', arguments: arguments, off: off);
   }
 

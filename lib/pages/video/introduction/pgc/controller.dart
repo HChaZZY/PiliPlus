@@ -90,7 +90,8 @@ class PgcIntroController extends CommonIntroController {
 
     super.onInit();
 
-    seasonIndex = pgcItem.seasons?.indexWhere((e) => e.seasonId == seasonId) ?? 0;
+    seasonIndex =
+        pgcItem.seasons?.indexWhere((e) => e.seasonId == seasonId) ?? 0;
     _updateEpisodeIndex(cid.value);
 
     _onGetPgcInfo();
@@ -387,27 +388,22 @@ class PgcIntroController extends CommonIntroController {
     return true;
   }
 
-  /// 列表循环或者顺序播放时，自动播放下一个；自动连播时，播放相关视频
+  BaseEpisodeItem? get nextEpisode {
+    final list = episodes;
+    if (list.isEmpty) return null;
+    final current = list.indexWhere((e) => e.cid == videoDetailCtr.cid.value);
+    if (current + 1 < list.length) return list[current + 1];
+    return videoDetailCtr.plPlayerController.playRepeat == PlayRepeat.listCycle
+        ? list.first
+        : null;
+  }
+
   @override
   bool nextPlay() {
     try {
-      final episodes = this.episodes;
-
-      PlayRepeat playRepeat = videoDetailCtr.plPlayerController.playRepeat;
-
-      int currentIndex = episodes.indexWhere(
-        (e) => e.cid == videoDetailCtr.cid.value,
-      );
-      int nextIndex = currentIndex + 1;
-      // 列表循环
-      if (nextIndex >= episodes.length) {
-        if (playRepeat == PlayRepeat.listCycle) {
-          nextIndex = 0;
-        } else {
-          return false;
-        }
-      }
-      onChangeEpisode(episodes[nextIndex]);
+      final episode = nextEpisode;
+      if (episode == null) return false;
+      onChangeEpisode(episode);
       return true;
     } catch (_) {
       return false;

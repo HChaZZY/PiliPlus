@@ -5,7 +5,7 @@ import 'package:PiliPlus/models/common/video/base_quality.dart';
 import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/models/video/play/url.dart'
-    show AudioItem, VideoItem, FormatItem;
+    show AudioItem, VideoItem, FormatItem, PlayUrlModel;
 import 'package:PiliPlus/models_new/live/live_room_play_info/codec.dart';
 import 'package:PiliPlus/utils/extension/iterable_ext.dart';
 import 'package:PiliPlus/utils/storage_pref.dart';
@@ -141,21 +141,22 @@ abstract final class VideoUtils {
     return VideoDecodeFormatType.fromString(codecs.first);
   }
 
-  static int _findAvailableVideoQuality(
-    List<VideoItem> videoList,
-    List<int>? acceptQuality,
-    int preferQuality,
-  ) {
-    final highestVideoQa = videoList.first.id;
-    if (preferQuality >= highestVideoQa) {
-      return highestVideoQa;
-    }
-
-    if (acceptQuality != null && acceptQuality.isNotEmpty) {
-      return acceptQuality.findTargetMedia((e) => e, preferQuality);
-    }
-
-    return videoList.findTargetMedia((e) => e.id, preferQuality).quality.code;
+  static int? missingTargetQuality(PlayUrlModel data, int preference) {
+    final tracks = data.dash?.video;
+    if (tracks == null || tracks.isEmpty) return null;
+    final highest = tracks.first.id;
+    if (preference >= highest) return null;
+    final offered = <int>{
+      for (final track in tracks) track.id,
+      ...?data.acceptQuality,
+      if (data.supportFormats case final formats?)
+        for (final format in formats) ?format.quality,
+    };
+    final target = offered
+        .where((q) => q > 0 && q <= highest)
+        .toList()
+        .findTargetMedia((q) => q, preference);
+    return tracks.any((track) => track.id == target) ? null : target;
   }
 
   static (
@@ -173,25 +174,22 @@ abstract final class VideoUtils {
   ) {
     assert(videoList.isNotEmpty);
 
-    final targetQuality = _findAvailableVideoQuality(
-      videoList,
-      acceptQuality,
-      preferQuality,
-    );
+    final targetQuality = videoList
+        .findTargetMedia((e) => e.id, preferQuality)
+        .id;
 
     final targetFormat = supportFormats.firstWhere(
       (e) => e.quality == targetQuality,
-      orElse: () => supportFormats.first,
-    );
-
-    final targetDecode = VideoUtils.selectCodec(
-      targetFormat.codecs!,
-      preferCodecs,
+      orElse: () => FormatItem(quality: targetQuality),
     );
 
     final targetQaVideoList = videoList
         .where((e) => e.id == targetQuality)
         .toList();
+    final targetDecode = VideoUtils.selectCodec(
+      targetQaVideoList.map((e) => e.codecs!),
+      preferCodecs,
+    );
 
     final targetVideo = targetQaVideoList.firstWhere(
       (e) => targetDecode.codes.any(e.codecs!.startsWith),

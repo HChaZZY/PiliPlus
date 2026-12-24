@@ -5,6 +5,7 @@ import 'package:PiliPlus/models/common/video/cdn_type.dart';
 import 'package:PiliPlus/models/common/video/video_decode_type.dart';
 import 'package:PiliPlus/pages/setting/models/model.dart';
 import 'package:PiliPlus/pages/setting/widgets/ordered_multi_select_dialog.dart';
+import 'package:PiliPlus/pages/setting/widgets/playback_stats_dialog.dart';
 import 'package:PiliPlus/pages/setting/widgets/select_dialog.dart';
 import 'package:PiliPlus/plugin/pl_player/models/audio_output_type.dart';
 import 'package:PiliPlus/plugin/pl_player/models/hwdec_type.dart';
@@ -72,6 +73,19 @@ List<SettingsModel> get videoSettings => [
     subtitle: '测速通过模拟加载视频实现，注意流量消耗，结果仅供参考',
     setKey: SettingBoxKey.cdnSpeedTest,
     defaultVal: true,
+  ),
+  const SwitchModel(
+    title: '智能选源',
+    leading: Icon(Icons.alt_route),
+    subtitle: '优先普通 CDN，根据线路表现竞速、并行拉流，Wi-Fi 下预加载连播下一集',
+    setKey: SettingBoxKey.smartCdn,
+    defaultVal: true,
+  ),
+  const NormalModel(
+    title: '播放性能统计',
+    leading: Icon(Icons.query_stats),
+    subtitle: '首帧、拖动恢复、卡顿率和下载速度',
+    onTap: _showPlaybackStats,
   ),
   SwitchModel(
     title: '音频不跟随 CDN 设置',
@@ -190,6 +204,13 @@ List<SettingsModel> get videoSettings => [
     onTap: _showHwDecDialog,
   ),
 ];
+
+void _showPlaybackStats(BuildContext context, VoidCallback setState) {
+  showDialog<void>(
+    context: context,
+    builder: (context) => const PlaybackStatsDialog(),
+  );
+}
 
 Future<void> _showCDNDialog(BuildContext context, VoidCallback setState) async {
   final res = await showDialog<CDNService>(
