@@ -4,6 +4,10 @@
 *.pyc
 *.swp
 .DS_Store
+
+# Local workspace temporary files
+/.tmp/
+
 .atom/
 .build/
 .buildlog/
