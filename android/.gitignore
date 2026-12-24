@@ -11,6 +11,8 @@ GeneratedPluginRegistrant.java
 key.properties
 **/*.keystore
 **/*.jks
+**/*.p12
+**/*.pfx
 
 /build
 /.kotlin

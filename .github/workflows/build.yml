@@ -84,14 +84,27 @@ jobs:
 
             - name: Write key
               if: github.event_name == 'workflow_dispatch'
+              shell: bash
+              env:
+                  SIGN_KEYSTORE_BASE64: ${{ secrets.SIGN_KEYSTORE_BASE64 }}
+                  KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+                  KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+                  KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
               run: |
-                  if [ ! -z "${{ secrets.SIGN_KEYSTORE_BASE64 }}" ]; then
-                    echo "${{ secrets.SIGN_KEYSTORE_BASE64 }}" | base64 --decode > android/app/key.jks
-                    echo storeFile='key.jks' >> android/key.properties
-                    echo storePassword='${{ secrets.KEYSTORE_PASSWORD }}' >> android/key.properties
-                    echo keyAlias='${{ secrets.KEY_ALIAS }}' >> android/key.properties
-                    echo keyPassword='${{ secrets.KEY_PASSWORD }}' >> android/key.properties
-                  fi
+                  set -euo pipefail
+                  for name in SIGN_KEYSTORE_BASE64 KEYSTORE_PASSWORD KEY_ALIAS KEY_PASSWORD; do
+                    if [ -z "${!name:-}" ]; then
+                      echo "::error::Missing GitHub Actions secret $name"
+                      exit 1
+                    fi
+                  done
+                  umask 077
+                  printf '%s' "$SIGN_KEYSTORE_BASE64" | base64 --decode > android/app/release.p12
+                  printf '%s\n' \
+                    'storeFile=release.p12' \
+                    "storePassword=$KEYSTORE_PASSWORD" \
+                    "keyAlias=$KEY_ALIAS" \
+                    "keyPassword=$KEY_PASSWORD" > android/key.properties
 
             - name: Set and Extract version
               if: ${{ github.event_name == 'workflow_dispatch' }}
@@ -101,6 +114,31 @@ jobs:
             - name: Flutter Build Release Apk
               if: ${{ github.event_name == 'workflow_dispatch' }}
               run: flutter build apk --release --split-per-abi --dart-define-from-file=pili_release.json --no-pub
+
+            - name: Verify Release Signing
+              if: ${{ github.event_name == 'workflow_dispatch' }}
+              shell: bash
+              env:
+                  ANDROID_CERT_SHA256: ${{ vars.ANDROID_CERT_SHA256 }}
+              run: |
+                  set -euo pipefail
+                  if [ -z "${ANDROID_CERT_SHA256:-}" ]; then
+                    echo "::error::Missing GitHub Actions variable ANDROID_CERT_SHA256"
+                    exit 1
+                  fi
+                  sdk="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-$HOME/Android/Sdk}}"
+                  apksigner="$(find "$sdk/build-tools" -type f -name apksigner | sort -V | tail -n 1)"
+                  test -x "$apksigner"
+                  expected="$(printf '%s' "$ANDROID_CERT_SHA256" | tr -d ':' | tr '[:upper:]' '[:lower:]')"
+                  for apk in build/app/outputs/flutter-apk/app-*-release.apk; do
+                    "$apksigner" verify --print-certs "$apk"
+                    actual="$("$apksigner" verify --print-certs "$apk" | grep -i 'certificate SHA-256 digest:' | head -n 1 | awk '{print $NF}' | tr -d '\r' | tr '[:upper:]' '[:lower:]')"
+                    echo "$apk: $actual"
+                    if [ "$actual" != "$expected" ]; then
+                      echo "::error::Signing certificate mismatch for $apk"
+                      exit 1
+                    fi
+                  done
 
             - name: Flutter Build Dev Apk
               if: ${{ github.event_name == 'pull_request' }}
