@@ -38,7 +38,6 @@ import 'package:PiliPlus/plugin/pl_player/utils/fullscreen.dart';
 import 'package:PiliPlus/plugin/pl_player/view/view.dart';
 import 'package:PiliPlus/services/service_locator.dart'
     show videoPlayerServiceHandler;
-import 'package:PiliPlus/utils/android/bindings.g.dart';
 import 'package:PiliPlus/utils/colors.dart';
 import 'package:PiliPlus/utils/extension/theme_ext.dart';
 import 'package:PiliPlus/utils/global_data.dart';
@@ -426,9 +425,7 @@ class _LiveRoomPageState extends State<LiveRoomPage>
   }
 
   Widget _onBuild() {
-    final isPipMode =
-        (Platform.isAndroid && AndroidHelper.isPipMode) ||
-        plPlayerController.isDesktopPip;
+    final isPipMode = plPlayerController.isPipMode;
     final isFullScreen = this.isFullScreen || isPipMode;
 
     final background = Obx(_buildBackground);
@@ -442,7 +439,8 @@ class _LiveRoomPageState extends State<LiveRoomPage>
       needDm = false;
     } else {
       alignment = .center;
-      needDm = true;
+      needDm =
+          !(isPipMode && Platform.isAndroid && plPlayerController.pipNoDanmaku);
     }
 
     return LiveRoomLayout(

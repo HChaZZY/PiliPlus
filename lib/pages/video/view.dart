@@ -517,7 +517,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         isVertical: videoDetailController.isVertical.value,
         isFullScreen: isFullScreen || !isPortrait || isPipMode,
         callback: videoDetailController.onSetVideoConstraints,
-        child: videoPlayer(),
+        child: videoPlayer(isPipMode: isPipMode),
       ),
     ];
   }
@@ -1193,10 +1193,12 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     );
     videoDetailController.plPlayerController.screenRatio = maxHeight / maxWidth;
 
-    final isPipMode = Platform.isAndroid && AndroidHelper.isPipMode;
-
     if (isPortrait) {
-      return Obx(() => _layoutV(isPipMode));
+      return Obx(
+        () => _layoutV(
+          videoDetailController.plPlayerController.isAndroidPipMode,
+        ),
+      );
     }
 
     final appBar = PlatformUtils.isDesktop
@@ -1207,47 +1209,54 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
         videoDetailController.isUgc && videoDetailController.showRelatedVideo;
 
     return Obx(
-      () => VideoLayout(
-        layoutType: layoutType,
-        appBar: removeAppBar(isFullScreen) ? null : appBar,
-        player: videoPlayer(),
-        body: MiniScaffold(
-          key: videoDetailController.childKey,
-          body: ScaffoldLayout(
-            appBar: buildTabBar(
-              introText: '相关视频',
-              showIntro: videoDetailController.isFileSource ? true : showIntro,
-            ),
-            body: tabBarView(
-              controller: videoDetailController.tabCtr,
-              children: [
-                if (videoDetailController.isFileSource)
-                  localIntroPanel()
-                else if (showIntro)
-                  KeepAliveWrapper(
-                    child: CustomScrollView(
-                      key: const PageStorageKey(CommonIntroController),
-                      controller: videoDetailController.effectiveIntroScrollCtr,
-                      slivers: [
-                        RelatedVideoPanel(
-                          key: videoRelatedKey,
-                          heroTag: heroTag,
-                        ),
-                      ],
+      () {
+        final isPipMode =
+            videoDetailController.plPlayerController.isAndroidPipMode;
+        return VideoLayout(
+          layoutType: layoutType,
+          appBar: removeAppBar(isFullScreen) ? null : appBar,
+          player: videoPlayer(isPipMode: isPipMode),
+          body: MiniScaffold(
+            key: videoDetailController.childKey,
+            body: ScaffoldLayout(
+              appBar: buildTabBar(
+                introText: '相关视频',
+                showIntro: videoDetailController.isFileSource
+                    ? true
+                    : showIntro,
+              ),
+              body: tabBarView(
+                controller: videoDetailController.tabCtr,
+                children: [
+                  if (videoDetailController.isFileSource)
+                    localIntroPanel()
+                  else if (showIntro)
+                    KeepAliveWrapper(
+                      child: CustomScrollView(
+                        key: const PageStorageKey(CommonIntroController),
+                        controller:
+                            videoDetailController.effectiveIntroScrollCtr,
+                        slivers: [
+                          RelatedVideoPanel(
+                            key: videoRelatedKey,
+                            heroTag: heroTag,
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                if (videoDetailController.showReply) videoReplyPanel(),
-                if (_shouldShowSeasonPanel) seasonPanel,
-              ],
+                  if (videoDetailController.showReply) videoReplyPanel(),
+                  if (_shouldShowSeasonPanel) seasonPanel,
+                ],
+              ),
             ),
           ),
-        ),
-        padding: padding,
-        isPortrait: isPortrait,
-        isFullScreen: isFullScreen || isPipMode,
-        isVertical: videoDetailController.isVertical.value,
-        intro: videoIntro(needRelated: false, needCtr: false),
-      ),
+          padding: padding,
+          isPortrait: isPortrait,
+          isFullScreen: isFullScreen || isPipMode,
+          isVertical: videoDetailController.isVertical.value,
+          intro: videoIntro(needRelated: false, needCtr: false),
+        );
+      },
     );
   }
 
@@ -1492,7 +1501,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
     return const SizedBox.shrink();
   }
 
-  Widget videoPlayer() {
+  Widget videoPlayer({bool isPipMode = false}) {
     final isFullScreen = this.isFullScreen;
 
     Widget? overlay;
@@ -1510,7 +1519,7 @@ class _VideoDetailPageVState extends State<VideoDetailPageV>
           child: ColoredBox(color: Colors.black, isAntiAlias: false),
         ),
 
-        plPlayer(),
+        plPlayer(isPipMode: isPipMode),
 
         Obx(_buildManualPlay),
 

@@ -205,9 +205,11 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
       isLive ? enableShowLiveDanmaku : enableShowDanmaku;
 
   late final bool autoPiP = Pref.autoPiP;
+  late final RxBool _isAndroidPipMode =
+      (Platform.isAndroid && AndroidHelper.isPipMode).obs;
+  bool get isAndroidPipMode => Platform.isAndroid && _isAndroidPipMode.value;
   bool get isPipMode =>
-      (Platform.isAndroid && AndroidHelper.isPipMode) ||
-      (PlatformUtils.isDesktop && isDesktopPip);
+      isAndroidPipMode || (PlatformUtils.isDesktop && isDesktopPip);
   late bool isDesktopPip = false;
   late nativeapi.Rectangle _lastWindowBounds;
   static nativeapi.Rectangle? _lastPipBounds;
@@ -473,7 +475,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
   late final bool autoExitFullscreen = Pref.autoExitFullscreen;
   late final bool autoPlayEnable = Pref.autoPlayEnable;
   late final bool enableVerticalExpand = Pref.enableVerticalExpand;
-  late final bool pipNoDanmaku = Pref.pipNoDanmaku;
+  bool get pipNoDanmaku => Pref.pipNoDanmaku;
 
   late final bool tempPlayerConf = Pref.tempPlayerConf;
 
@@ -692,12 +694,23 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     } else if (Platform.isIOS && autoPiP && IOSPipHelper.isAvailable) {
       _isAutoEnterPip = true;
     }
+    if (Platform.isAndroid) {
+      final func = Runnable.implement(
+        $Runnable(run: _onPictureInPictureModeChanged),
+      );
+      AndroidHelper$ToDart.onPictureInPictureModeChanged = func;
+      func.release();
+    }
   }
 
   void _onUserLeaveHint() {
     if (playerStatus.isPlaying && _isCurrVideoPage) {
       enterPip();
     }
+  }
+
+  void _onPictureInPictureModeChanged() {
+    _isAndroidPipMode.value = AndroidHelper.isPipMode;
   }
 
   // 获取实例 传参
@@ -1872,6 +1885,7 @@ class PlPlayerController with BlockConfigMixin, AudioNormalizationMixin {
     }
     if (Platform.isAndroid) {
       AndroidHelper$ToDart.onUserLeaveHint = null;
+      AndroidHelper$ToDart.onPictureInPictureModeChanged = null;
     } else if (Platform.isIOS) {
       IOSPipHelper.dispose();
     }
